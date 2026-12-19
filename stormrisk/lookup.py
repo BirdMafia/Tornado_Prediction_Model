@@ -127,8 +127,9 @@ def format_text(result: dict) -> str:
         lines.append(
             f"  {h['label']:<28} {h['annual_chance'] * 100:5.1f}%  "
             f"(range {lo * 100:.1f}–{hi * 100:.1f}%"
-            + (f", {days:.1f} days a year" if days is not None else "")
-            + (f", {ratio:.1f}x US average" if ratio is not None else "")
+            + (f", {days:.1f} days a year" if days is not None and days >= 0.1 else "")
+            + (f", once every {1 / days:.0f} years" if days is not None and 0 < days < 0.1 else "")
+            + (f", {ratio:.2g}x US average" if ratio is not None else "")
             + ")"
         )
     history = result.get("history")

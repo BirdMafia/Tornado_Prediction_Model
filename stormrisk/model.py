@@ -85,9 +85,9 @@ class Grid:
 
 
 def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) -> Grid:
-    """Cells inside the CONUS box that have at least one report in or next to them.
+    """Cells inside the CONUS box that are on land with reports.
 
-    Restricting to cells with reports nearby keeps ocean, Canada and Mexico out
+    Restricting to cells with reports keeps ocean, lakes, Canada and Mexico out
     of the grid, so smoothing does not pull coastal and border values down.
     """
     (lat0, lon0), (lat1, lon1) = config.CONUS_BOUNDS
@@ -99,10 +99,17 @@ def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) ->
     report_cells = [h3.latlng_to_cell(a, b, resolution) for a, b in zip(pts["slat"], pts["slon"])]
     counts = pd.DataFrame({"cell": report_cells, "state": pts["state"].to_numpy()})
 
-    covered: set[str] = set()
-    for cell in counts["cell"].unique():
-        covered.update(h3.grid_disk(cell, 1))
-    cells = np.array(sorted(covered & in_box))
+    # Keep cells with at least one report inside them, then fill small holes:
+    # an empty cell is added when most of its neighbors are kept. That covers
+    # sparse inland areas without adding lake and ocean cells along coasts,
+    # whose zero counts would drag down shoreline estimates when smoothed.
+    covered: set[str] = set(counts["cell"].unique()) & in_box
+    for _ in range(2):
+        candidates = {n for c in covered for n in h3.grid_ring(c, 1)} - covered
+        covered |= {
+            c for c in candidates if c in in_box and sum(n in covered for n in h3.grid_ring(c, 1)) >= 4
+        }
+    cells = np.array(sorted(covered))
 
     # Most common state among reports in each cell's 1-ring.
     by_cell = counts.groupby(["cell", "state"]).size()
