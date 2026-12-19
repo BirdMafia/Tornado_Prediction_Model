@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stormrisk"
+version = "0.1.0"
+description = "Honest, address-level storm risk from 70+ years of NOAA severe weather reports"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.11"
+authors = [{ name = "Yusuf Sarigul" }]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.1",
+    "scipy>=1.11",
+    "h3>=4.1",
+]
+
+[project.optional-dependencies]
+legacy = ["scikit-learn>=1.4"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+stormrisk = "stormrisk.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["stormrisk*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py311"
+extend-exclude = ["legacy"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["B905"]
