@@ -91,14 +91,18 @@ def lookup(out_dir: Path, lat: float, lon: float, with_history: bool = True) -> 
     hazards = {}
     for h in risk["hazards"]:
         key = h["key"]
-        national = risk["national_average"].get(key) or 0
-        state_avg = risk["state_average"].get(state, {}).get(key)
+        days_key = f"{key}_days"
+        # Compare storm days, not odds: odds stop at 100% in the busiest places.
+        national_days = risk["national_average"].get(days_key) or 0
         hazards[key] = {
             "label": h["label"],
             "annual_chance": row[key],
             "range": [row[f"{key}_lo"], row[f"{key}_hi"]],
-            "times_national_average": round(row[key] / national, 2) if national else None,
-            "state_average": state_avg,
+            "days_per_year": row.get(days_key),
+            "times_national_average": (
+                round(row[days_key] / national_days, 2) if national_days and days_key in row else None
+            ),
+            "state_average": risk["state_average"].get(state, {}).get(key),
             "based_on_years": h["years"],
         }
     result["hazards"] = hazards
@@ -119,9 +123,11 @@ def format_text(result: dict) -> str:
     for h in result["hazards"].values():
         lo, hi = h["range"]
         ratio = h["times_national_average"]
+        days = h.get("days_per_year")
         lines.append(
             f"  {h['label']:<28} {h['annual_chance'] * 100:5.1f}%  "
             f"(range {lo * 100:.1f}–{hi * 100:.1f}%"
+            + (f", {days:.1f} days a year" if days is not None else "")
             + (f", {ratio:.1f}x US average" if ratio is not None else "")
             + ")"
         )

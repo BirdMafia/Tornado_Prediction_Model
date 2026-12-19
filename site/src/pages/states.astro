@@ -1,0 +1,27 @@
+---
+import Base from "../layouts/Base.astro";
+import { loadAll } from "../lib/data.js";
+import { perYear } from "../lib/geo.js";
+
+const { states } = loadAll();
+const rows = [...states].sort((a, b) => (b.average?.tornado_days ?? 0) - (a.average?.tornado_days ?? 0));
+---
+<Base title="Storm risk by state" description="Tornado, hail and damaging wind odds for every state in the lower 48, ranked.">
+  <h1>Storm risk by state</h1>
+  <p class="lede">States ranked by how often a tornado comes within 25 miles of a typical spot.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>State</th><th class="num">Tornado</th><th class="num">Hail 1"+</th><th class="num">Damaging wind</th></tr></thead>
+      <tbody>
+        {rows.map((s) => (
+          <tr>
+            <td><a href={`/state/${s.slug}/`}>{s.name}</a></td>
+            <td class="num">{perYear(s.average?.tornado_days)}</td>
+            <td class="num">{s.average?.hail_days != null ? perYear(s.average.hail_days) : "–"}</td>
+            <td class="num">{s.average?.wind_days != null ? perYear(s.average.wind_days) : "–"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+</Base>

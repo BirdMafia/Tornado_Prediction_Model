@@ -48,10 +48,44 @@ jobs:
           stormrisk build --only-seed
           stormrisk lookup 35.34 -97.49
 
-  pipeline:
-    # Full run on the newest NOAA files: tornado, hail and wind.
+  site:
+    # Website build and checks on the bundled tornado data (fast, no download).
     needs: test
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: site
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - run: python -m pip install -e ..
+      - name: Model and site data from bundled data
+        working-directory: .
+        run: |
+          stormrisk build --only-seed
+          stormrisk export-site --only-seed
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - run: npm run verify
+
+  pipeline:
+    # Full run on the newest NOAA files (tornado, hail and wind), then the
+    # website built from them. Deploys to Cloudflare Pages from main once the
+    # CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID secrets are set.
+    needs: [test, site]
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -70,6 +104,28 @@ jobs:
           stormrisk lookup 47.61 -122.33  # Seattle, WA
       - name: Summary
         run: cat out/evaluation.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Export site data
+        run: stormrisk export-site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: site/package-lock.json
+      - name: Build website
+        working-directory: site
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          npm ci
+          npm run build
+          npm run verify
+      - name: Deploy to Cloudflare Pages
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: site
+        run: |
+          # First deploy creates the project; later runs just print "already exists".
+          npx --yes wrangler@4 pages project create stormrisk --production-branch main || true
+          npx --yes wrangler@4 pages deploy dist --project-name stormrisk --branch main
       - uses: actions/upload-artifact@v4
         with:
           name: stormrisk-output
@@ -78,3 +134,8 @@ jobs:
             out/evaluation.json
             out/evaluation.md
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stormrisk-website
+          path: site/dist
+          retention-days: 14

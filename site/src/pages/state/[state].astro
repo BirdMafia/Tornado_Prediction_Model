@@ -1,0 +1,58 @@
+---
+import Base from "../../layouts/Base.astro";
+import { loadAll } from "../../lib/data.js";
+import { percent, perYear } from "../../lib/geo.js";
+
+export function getStaticPaths() {
+  const { states } = loadAll();
+  return states.map((state) => ({ params: { state: state.slug }, props: { state } }));
+}
+
+const { state } = Astro.props;
+const { risk, years } = loadAll();
+const firstYear = years?.torn?.min ?? 1950;
+const counties = [...state.counties].sort((a, b) => (b.stats?.tornadoes ?? 0) - (a.stats?.tornadoes ?? 0));
+const total = counties.reduce((sum, c) => sum + (c.stats?.tornadoes ?? 0), 0);
+const fmt = (n: number) => n.toLocaleString("en-US");
+---
+<Base
+  title={`Tornado and storm risk in ${state.name}`}
+  description={`Tornado, hail and damaging wind odds for every county in ${state.name}, from NOAA records since ${firstYear}.`}
+>
+  <p class="muted small"><a href="/">Storm Risk</a> › <a href="/states/">States</a> › {state.name}</p>
+  <h1>Tornado and storm risk in {state.name}</h1>
+  <p class="lede">
+    County-by-county tornado counts since {firstYear}, and the typical yearly odds of a tornado within 25 miles of each
+    county's center.
+  </p>
+
+  {state.average && (
+    <div class="stats">
+      {risk.hazards.map((h: any) => (
+        <div class="stat"><b>{perYear(state.average[`${h.key}_days`]).replace("about ", "")}</b><span>{h.label} near a typical spot</span></div>
+      ))}
+    </div>
+  )}
+
+  <h2>Counties</h2>
+  <p class="muted small">Counties are sorted by tornadoes on record. A tornado that crossed several counties is counted in each.</p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>County</th><th class="num">Tornadoes</th><th class="num">EF2+</th><th class="num">Deaths</th><th class="num">Yearly tornado odds</th></tr>
+      </thead>
+      <tbody>
+        {counties.map((c) => (
+          <tr>
+            <td><a href={`/county/${c.stateSlug}/${c.slug}/`}>{c.name}</a></td>
+            <td class="num">{fmt(c.stats?.tornadoes ?? 0)}</td>
+            <td class="num">{fmt(c.stats?.strong_tornadoes ?? 0)}</td>
+            <td class="num">{fmt(c.stats?.deaths ?? 0)}</td>
+            <td class="num">{c.risk ? percent(c.risk.tornado) : "–"}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">{fmt(total)} county tornado records in {state.name}.</p>
+</Base>

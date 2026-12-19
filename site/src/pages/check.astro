@@ -1,0 +1,60 @@
+---
+import Base from "../layouts/Base.astro";
+import Search from "../components/Search.astro";
+---
+<Base
+  title="Storm risk for a location"
+  description="Tornado, hail and damaging wind odds, nearby tornado tracks and live warnings for one location."
+  wide
+>
+  <p class="muted small" id="crumb"><a href="/">Storm Risk</a></p>
+  <h1 id="place-title">Storm risk</h1>
+  <p class="lede" id="place-sub">Loading…</p>
+
+  <section id="report" class="hidden">
+    <h2>Live warnings</h2>
+    <div id="alerts"><p class="muted">Checking the National Weather Service…</p></div>
+
+    <h2>Odds in a typical year</h2>
+    <p class="muted small" id="odds-note"></p>
+    <div class="risk-grid" id="risk-cards"></div>
+
+    <h2>Tornado history nearby</h2>
+    <div class="stats" id="tornado-stats"></div>
+    <div id="map" class="map" role="img" aria-label="Map of tornado tracks within 25 miles"></div>
+    <div class="legend" id="legend"></div>
+    <div class="columns" style="margin-top:1rem">
+      <div class="card">
+        <h3 style="margin-top:0">Tornadoes by month</h3>
+        <div class="bars" id="month-bars"></div>
+        <div class="bars-labels" id="month-labels"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Strongest and most recent</h3>
+        <div id="notable"></div>
+      </div>
+    </div>
+
+    <div id="other-section">
+      <h2>Hail and wind reports nearby</h2>
+      <div class="stats" id="other-stats"></div>
+    </div>
+
+    <p class="small muted" style="margin-top:2rem">
+      <button class="btn secondary" type="button" id="share">Copy link to this report</button>
+      <span id="share-status"></span>
+    </p>
+  </section>
+
+  <section id="not-covered" class="hidden">
+    <p class="note">This spot is outside the area the model covers (the contiguous United States).</p>
+  </section>
+
+  <h2>Check another place</h2>
+  <Search />
+</Base>
+
+<script>
+  import { renderReport } from "../scripts/check.js";
+  renderReport();
+</script>

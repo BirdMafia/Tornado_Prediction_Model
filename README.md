@@ -4,16 +4,18 @@
 Storm Risk answers that from 70+ years of NOAA severe weather reports, with
 the uncertainty shown and the method tested on years the model never saw.
 
-> Status: **v0.1** (data pipeline, risk model, held-out evaluation, command
-> line). The website with address search and maps is next (v0.2).
+> Status: **v0.2**: data pipeline, risk model, held-out evaluation, command
+> line, and the website (address search, map of nearby tornado tracks, live
+> warnings, a page for every county and state). Paid reports and an API come
+> next (v0.3).
 
 ```
 $ stormrisk lookup 35.34 -97.49
 Storm risk near 35.3400, -97.4900 (OK)
 Chance of at least one report within 25 miles in a typical year:
 
-  Any tornado                   73.4%  (range 69.0–77.9%, 2.4x US average)
-  Strong tornado (EF2+)         23.8%  (range 21.1–27.0%, 3.0x US average)
+  Any tornado                   73.4%  (range 69.0–77.9%, 1.3 days a year, 2.7x US average)
+  Strong tornado (EF2+)         23.8%  (range 21.1–27.0%, 0.3 days a year, 3.2x US average)
 
 Recorded history within that radius:
   Any tornado                    311 since 1950, latest 2023-05-11, peak month May
@@ -26,7 +28,8 @@ Historical odds, not a forecast or insurance advice. Source: NOAA Storm Predicti
 ## What it measures
 
 For every hexagon (about 1,770 km²) over the contiguous US, the share of
-years with at least one report within 25 miles, for six hazards:
+years with at least one report within 25 miles, and the average number of
+days a year that happens, for six hazards:
 
 | Hazard | Reports used | Fitted on |
 |---|---|---|
@@ -73,6 +76,28 @@ stormrisk lookup 41.88 -87.63 --json
 No internet? `stormrisk build --only-seed` uses the tornado file bundled in
 `data/seed/`.
 
+## Website
+
+`site/` is an [Astro](https://astro.build) site with
+[MapLibre](https://maplibre.org) maps, built entirely from the files that
+`stormrisk export-site` writes, so it needs no database or server:
+
+- **Address page** (`/check/`): odds cards, live National Weather Service
+  warnings, a map of every tornado track within 25 miles, monthly pattern,
+  strongest and most recent tornado, nearby hail and wind reports.
+- **3,100+ county pages** and **49 state pages**, pre-rendered for search
+  engines, plus a sitemap.
+- **How it works**: method, held-out scores and the original model's story.
+- Address search goes through a small Cloudflare Pages Function that calls
+  the free US Census geocoder (`site/functions/api/geocode.js`).
+
+```bash
+stormrisk export-site          # writes site/public/data/
+cd site && npm install && npm run build && npm run preview
+```
+
+See [docs/deploy.md](docs/deploy.md) to put it online.
+
 ## Output
 
 `stormrisk build` writes to `out/`:
@@ -88,7 +113,8 @@ CI rebuilds everything from fresh NOAA data once a month.
 ## Project layout
 
 ```
-stormrisk/          the package: sources, model, pipeline, lookup, CLI
+stormrisk/          the package: sources, model, pipeline, lookup, site data, CLI
+site/               the website (Astro, MapLibre, Cloudflare Pages function)
 tests/              unit and end-to-end tests on synthetic data
 data/seed/          bundled SPC tornado file (1950–2023)
 docs/model-card.md  method, evaluation and limits
@@ -97,9 +123,10 @@ legacy/             the original 2024 class project, kept for reference
 
 ## Roadmap
 
-- **v0.2** Website: address search, map of nearby tracks and reports, county
-  and city pages, live National Weather Service warnings, "How it works" page.
+- **v0.2** Website: address search, map, county and state pages, live
+  warnings, "How it works" page. *(done)*
 - **v0.3** Paid detailed report for a home purchase, and a pay-per-use API.
+- Later: city pages, Alaska and Hawaii, storm shelter and weather radio guides.
 
 ## Data and license
 

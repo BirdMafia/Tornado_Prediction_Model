@@ -1,0 +1,128 @@
+---
+import Base from "../../../layouts/Base.astro";
+import RiskCards from "../../../components/RiskCards.astro";
+import { loadAll } from "../../../lib/data.js";
+import { MONTHS, percent, perYear } from "../../../lib/geo.js";
+import { geoPath, geoMercator } from "d3-geo";
+
+export function getStaticPaths() {
+  const { counties } = loadAll();
+  return counties.map((county) => ({ params: { state: county.stateSlug, county: county.slug }, props: { county } }));
+}
+
+const { county } = Astro.props;
+const { risk, years, states } = loadAll();
+const state = states.find((s) => s.fips === county.stateFips);
+const s = county.stats ?? {
+  tornadoes: 0, strong_tornadoes: 0, deaths: 0, injuries: 0, tornado_months: Array(12).fill(0),
+  hail: 0, big_hail: 0, wind: 0, severe_wind: 0,
+};
+const firstYear = years?.torn?.min ?? 1950;
+const lastYear = years?.torn?.max;
+const hasHail = Boolean(years?.hail);
+const r = county.risk;
+const place = `${county.name}, ${county.abbr}`;
+const description =
+  `${place}: ${s.tornadoes} tornadoes since ${firstYear}` +
+  (r ? `, a ${percent(r.tornado)} chance of a tornado within 25 miles in a typical year` : "") +
+  `. Hail and wind odds, strongest tornado and monthly pattern.`;
+
+// Small outline of the county inside its state, drawn at build time (no JS).
+const projection = geoMercator().fitSize([280, 200], state.shape);
+const path = geoPath(projection);
+const maxMonth = Math.max(1, ...s.tornado_months);
+const fmt = (n: number) => n.toLocaleString("en-US");
+const rating = (m: number, date: string) => `${Number(date.slice(0, 4)) >= 2007 ? "EF" : "F"}${m}`;
+const fmtDate = (d: string) =>
+  new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+const checkUrl = `/check/?${new URLSearchParams({ lat: county.lat.toFixed(4), lon: county.lon.toFixed(4), label: place })}`;
+---
+<Base title={`Tornado and storm risk in ${place}`} description={description}>
+  <p class="muted small">
+    <a href="/">Storm Risk</a> › <a href={`/state/${state.slug}/`}>{state.name}</a> › {county.name}
+  </p>
+  <h1>Tornado and storm risk in {place}</h1>
+
+  <div class="columns">
+    <div>
+      <p class="lede">
+        {s.tornadoes === 0
+          ? `No tornadoes have been recorded in ${county.name} since ${firstYear}.`
+          : `${fmt(s.tornadoes)} tornadoes have touched down or passed through ${county.name} since ${firstYear}` +
+            (s.strong_tornadoes ? `, ${fmt(s.strong_tornadoes)} of them rated EF2 or stronger.` : ".")}
+      </p>
+      <p><a class="btn" href={checkUrl} style="text-decoration:none;display:inline-block">Check an exact address</a></p>
+    </div>
+    <svg viewBox="0 0 280 200" width="280" height="200" role="img" aria-label={`Map of ${state.name} with ${county.name} highlighted`}>
+      <path d={path(state.shape)} fill="#eef0f3" stroke="#9aa3ad" stroke-width="1" />
+      <path d={path(county.shape)} fill="#fca311" stroke="#8a5300" stroke-width="1" />
+    </svg>
+  </div>
+
+  <h2>Odds in a typical year</h2>
+  <p class="muted small">
+    Chance of at least one report within 25 miles of the county's center. Ranges show how much the estimate moves
+    from year to year.
+  </p>
+  <RiskCards risk={r} hazards={risk.hazards} national={risk.national_average} />
+
+  <h2>Recorded history</h2>
+  <div class="stats">
+    <div class="stat"><b>{fmt(s.tornadoes)}</b><span>tornadoes since {firstYear}</span></div>
+    <div class="stat"><b>{fmt(s.strong_tornadoes)}</b><span>rated EF2 or stronger</span></div>
+    <div class="stat"><b>{fmt(s.deaths)}</b><span>tornado deaths</span></div>
+    <div class="stat"><b>{fmt(s.injuries)}</b><span>tornado injuries</span></div>
+    {hasHail && <div class="stat"><b>{fmt(s.hail)}</b><span>hail reports ({fmt(s.big_hail)} of 2 inches or more)</span></div>}
+    {years?.wind && <div class="stat"><b>{fmt(s.wind)}</b><span>damaging wind reports</span></div>}
+  </div>
+
+  {s.tornadoes > 0 && (
+    <div class="columns">
+      <div class="card">
+        <h3 style="margin-top:0">Tornadoes by month</h3>
+        <div class="bars">
+          {s.tornado_months.map((n: number, i: number) => (
+            <div style={`height:${(n / maxMonth) * 100}%`} title={`${MONTHS[i]}: ${n}`}></div>
+          ))}
+        </div>
+        <div class="bars-labels">{MONTHS.map((m) => <span>{m[0]}</span>)}</div>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Notable tornadoes</h3>
+        {s.strongest && (
+          <p>
+            <strong>Strongest:</strong> {rating(s.strongest.rating, s.strongest.date)} on {fmtDate(s.strongest.date)}
+            {s.strongest.deaths > 0 && `, ${s.strongest.deaths} ${s.strongest.deaths === 1 ? "death" : "deaths"}`}
+          </p>
+        )}
+        {s.latest_tornado && <p><strong>Most recent:</strong> {fmtDate(s.latest_tornado)}</p>}
+      </div>
+    </div>
+  )}
+
+  {r && state.average && (
+    <>
+      <h2>How {county.name} compares</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Hazard</th><th class="num">Here</th><th class="num">{state.name} average</th><th class="num">US average</th></tr></thead>
+          <tbody>
+            {risk.hazards.map((h: any) => (
+              <tr>
+                <td>{h.label}</td>
+                <td class="num">{perYear(r[`${h.key}_days`])}</td>
+                <td class="num">{perYear(state.average[`${h.key}_days`])}</td>
+                <td class="num">{perYear(risk.national_average[`${h.key}_days`])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
+
+  <p class="small muted" style="margin-top:2rem">
+    Counts use NOAA Storm Prediction Center records through {lastYear}. A tornado that crossed several counties is
+    counted in each. <a href="/how-it-works/">How these numbers are made</a>.
+  </p>
+</Base>

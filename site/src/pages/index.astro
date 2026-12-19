@@ -1,0 +1,53 @@
+---
+import Base from "../layouts/Base.astro";
+import Search from "../components/Search.astro";
+import { loadAll } from "../lib/data.js";
+
+const { states, years, counties } = loadAll();
+const firstYear = years?.torn?.min ?? 1950;
+const lastYear = Math.max(...Object.values(years ?? {}).map((y: any) => y.max));
+const top = [...counties]
+  .filter((c) => c.stats)
+  .sort((a, b) => (b.stats.tornadoes ?? 0) - (a.stats.tornadoes ?? 0))
+  .slice(0, 8);
+---
+<Base
+  title="Storm Risk"
+  description={`Tornado, hail and damaging wind odds for any US address, from NOAA records ${firstYear}–${lastYear}. See nearby tornado tracks and live warnings.`}
+>
+  <h1>How often do storms hit near you?</h1>
+  <p class="lede">
+    Tornado, hail and damaging wind odds for any address in the lower 48 states, from every NOAA severe weather
+    report since {firstYear}. Tested on years the model never saw, with the uncertainty shown.
+  </p>
+
+  <Search />
+
+  <div class="columns">
+    <div class="card">
+      <h2 style="margin-top:0">What you get</h2>
+      <ul>
+        <li>Yearly odds of a tornado, large hail or damaging wind within 25 miles</li>
+        <li>How that compares with the rest of the US</li>
+        <li>A map of every tornado track nearby since {firstYear}</li>
+        <li>Any warnings in effect right now</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h2 style="margin-top:0">Most tornadoes on record</h2>
+      <ol>
+        {top.map((c) => (
+          <li>
+            <a href={`/county/${c.stateSlug}/${c.slug}/`}>{c.name}, {c.abbr}</a>
+            <span class="muted"> · {c.stats.tornadoes.toLocaleString("en-US")}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  </div>
+
+  <h2>Browse by state</h2>
+  <ul class="state-grid">
+    {states.map((s) => <li><a href={`/state/${s.slug}/`}>{s.name}</a></li>)}
+  </ul>
+</Base>
