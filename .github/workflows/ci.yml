@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Monthly rebuild so new NOAA data is picked up soon after it is published.
+    - cron: "17 6 3 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install ruff
+      - run: ruff check .
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.12"]
+        include:
+          - os: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            python: "3.13"
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest -q
+      - name: Build from bundled data and look up a point
+        run: |
+          stormrisk build --only-seed
+          stormrisk lookup 35.34 -97.49
+
+  pipeline:
+    # Full run on the newest NOAA files: tornado, hail and wind.
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -e .
+      - name: Download NOAA SPC report files
+        run: stormrisk fetch
+      - name: Fit, test on held-out years, export
+        run: stormrisk build | tee build.log
+      - name: Sample lookups
+        run: |
+          stormrisk lookup 35.34 -97.49   # Moore, OK
+          stormrisk lookup 41.88 -87.63   # Chicago, IL
+          stormrisk lookup 47.61 -122.33  # Seattle, WA
+      - name: Summary
+        run: cat out/evaluation.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stormrisk-output
+          path: |
+            out/risk_cells.json
+            out/evaluation.json
+            out/evaluation.md
+          retention-days: 30

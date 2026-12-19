@@ -1,0 +1,23 @@
+{
+  "class_share": {
+    "EF0": 0.4669,
+    "EF1": 0.3447,
+    "EF2": 0.1416,
+    "EF3+": 0.0468
+  },
+  "original_leaky": {
+    "accuracy": 0.6857,
+    "balanced_accuracy": 0.7437,
+    "always_guess_majority": 0.467
+  },
+  "honest_random_split": {
+    "accuracy": 0.5254,
+    "balanced_accuracy": 0.4567,
+    "always_guess_majority": 0.467
+  },
+  "honest_time_split": {
+    "accuracy": 0.509,
+    "balanced_accuracy": 0.3141,
+    "always_guess_majority": 0.5027
+  }
+}
