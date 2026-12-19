@@ -87,4 +87,13 @@ def test_build_grid_keeps_cells_near_reports(reports):
     assert grid.lat.min() >= lat0 - 1 and grid.lat.max() <= lat1 + 1
     # A cell in the middle of the Atlantic is never included.
     assert h3.latlng_to_cell(35.0, -60.0, 4) not in set(grid.cells)
+    assert "OK" in set(grid.state) and "" not in set(grid.state)
+    # Lake Michigan and Lake Erie are not land.
+    assert h3.latlng_to_cell(43.5, -87.0, 4) not in set(grid.cells)
+    assert h3.latlng_to_cell(42.2, -81.2, 4) not in set(grid.cells)
+
+
+def test_build_grid_from_reports_at_other_resolutions(reports):
+    grid = build_grid(reports, resolution=3)
+    assert len(grid) > 20
     assert set(grid.state) <= {"OK", ""}

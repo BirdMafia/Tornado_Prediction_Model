@@ -10,6 +10,7 @@ is chosen by testing on years the model did not see, never by eye.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import h3
 import numpy as np
@@ -84,12 +85,29 @@ class Grid:
         return {c: i for i, c in enumerate(self.cells)}
 
 
-def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) -> Grid:
-    """Cells inside the CONUS box that are on land with reports.
+LAND_CELLS = Path(__file__).resolve().parent.parent / "data" / "land_cells_r4.csv"
 
-    Restricting to cells with reports keeps ocean, lakes, Canada and Mexico out
-    of the grid, so smoothing does not pull coastal and border values down.
+
+def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) -> Grid:
+    """Land cells of the contiguous US, each with its state.
+
+    The list comes from ``data/land_cells_r4.csv`` (made from US Census state
+    outlines by ``site/scripts/land-cells.mjs``). Keeping lakes, ocean,
+    Canada and Mexico out matters: their zero report counts would drag
+    shoreline and border estimates down when smoothed. For other resolutions,
+    cells with reports in them (plus small inland holes) are used instead.
     """
+    if resolution == 4 and LAND_CELLS.exists():
+        land = pd.read_csv(LAND_CELLS, dtype=str, keep_default_na=False)
+        cells = land["cell"].to_numpy()
+        states = land["state"].to_numpy()
+    else:
+        cells, states = _cells_from_reports(reports, resolution)
+    centers = np.array([h3.cell_to_latlng(c) for c in cells]) if len(cells) else np.empty((0, 2))
+    return Grid(cells=np.asarray(cells), lat=centers[:, 0], lon=centers[:, 1], state=np.asarray(states))
+
+
+def _cells_from_reports(reports: pd.DataFrame, resolution: int) -> tuple[np.ndarray, np.ndarray]:
     (lat0, lon0), (lat1, lon1) = config.CONUS_BOUNDS
     box = h3.LatLngPoly([(lat0, lon0), (lat0, lon1), (lat1, lon1), (lat1, lon0)])
     in_box = set(h3.polygon_to_cells(box, resolution))
@@ -99,10 +117,6 @@ def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) ->
     report_cells = [h3.latlng_to_cell(a, b, resolution) for a, b in zip(pts["slat"], pts["slon"])]
     counts = pd.DataFrame({"cell": report_cells, "state": pts["state"].to_numpy()})
 
-    # Keep cells with at least one report inside them, then fill small holes:
-    # an empty cell is added when most of its neighbors are kept. That covers
-    # sparse inland areas without adding lake and ocean cells along coasts,
-    # whose zero counts would drag down shoreline estimates when smoothed.
     covered: set[str] = set(counts["cell"].unique()) & in_box
     for _ in range(2):
         candidates = {n for c in covered for n in h3.grid_ring(c, 1)} - covered
@@ -121,8 +135,7 @@ def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) ->
     states = np.array(
         [max(state_votes[c].items(), key=lambda kv: kv[1])[0] if c in state_votes else "" for c in cells]
     )
-    centers = np.array([h3.cell_to_latlng(c) for c in cells]) if len(cells) else np.empty((0, 2))
-    return Grid(cells=cells, lat=centers[:, 0], lon=centers[:, 1], state=states)
+    return cells, states
 
 
 # --------------------------------------------------------------------------- hits

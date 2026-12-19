@@ -50,7 +50,7 @@ def test_risk_file_shape(built):
 def test_lookup_hot_spot_vs_quiet_area(built):
     out, _ = built
     hot = lookup(out, *HOT)
-    quiet = lookup(out, 46.5, -82.0)
+    quiet = lookup(out, 44.5, -120.5)  # central Oregon: no synthetic reports
     assert hot["hazards"]["tornado"]["annual_chance"] > quiet["hazards"]["tornado"]["annual_chance"]
     lo, hi = hot["hazards"]["tornado"]["range"]
     assert lo <= hot["hazards"]["tornado"]["annual_chance"] <= hi
