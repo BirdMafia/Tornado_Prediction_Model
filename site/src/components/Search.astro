@@ -1,0 +1,122 @@
+---
+// Address, county or coordinate search. Addresses go through /api/geocode
+// (a Cloudflare Pages Function that calls the free US Census geocoder).
+---
+<section class="search" aria-label="Search">
+  <form id="search-form" role="search">
+    <label class="hidden" for="search-input">Address, county, or latitude and longitude</label>
+    <input
+      id="search-input"
+      name="q"
+      type="search"
+      autocomplete="off"
+      placeholder="Enter a US address, county, or 35.34, -97.49"
+      required
+    />
+    <button class="btn" type="submit">Check risk</button>
+    <button class="btn secondary" type="button" id="locate">Use my location</button>
+  </form>
+  <ul class="suggestions" id="suggestions" aria-live="polite"></ul>
+  <p class="status" id="search-status" role="status"></p>
+</section>
+
+<script>
+  import { parseCoordinates, slugify } from "../lib/geo.js";
+
+  const form = document.getElementById("search-form") as HTMLFormElement;
+  const input = document.getElementById("search-input") as HTMLInputElement;
+  const status = document.getElementById("search-status")!;
+  const list = document.getElementById("suggestions")!;
+  const locate = document.getElementById("locate") as HTMLButtonElement;
+
+  type Place = [string, string, string]; // [name, state abbr, url]
+  let places: Place[] | null = null;
+
+  const go = (lat: number, lon: number, label: string) => {
+    const q = new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5), label });
+    location.href = `/check/?${q}`;
+  };
+
+  const say = (text: string, error = false) => {
+    status.textContent = text;
+    status.classList.toggle("error", error);
+  };
+
+  async function loadPlaces() {
+    if (!places) places = await fetch("/places.json").then((r) => r.json());
+    return places!;
+  }
+
+  // Every typed word must start a word of "<county name> <state abbr>", so
+  // "cleveland ok" and "orleans parish" both match.
+  function matchPlaces(all: Place[], q: string) {
+    const words = slugify(q).split("-").filter(Boolean);
+    if (words.join("").length < 3) return [];
+    return all
+      .filter(([name, abbr]) => {
+        const parts = slugify(`${name} ${abbr}`).split("-");
+        return words.every((w) => parts.some((p) => p.startsWith(w)));
+      })
+      .slice(0, 6);
+  }
+
+  input.addEventListener("input", async () => {
+    const q = input.value;
+    list.replaceChildren();
+    if (parseCoordinates(q) || q.trim().length < 3 || /\d/.test(q)) return;
+    const matches = matchPlaces(await loadPlaces(), q);
+    for (const [name, abbr, url] of matches) {
+      const li = document.createElement("li");
+      const a = document.createElement("a");
+      a.href = url;
+      a.textContent = `${name}, ${abbr}`;
+      li.append(a);
+      list.append(li);
+    }
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const q = input.value.trim();
+    const coords = parseCoordinates(q);
+    if (coords) return go(coords.lat, coords.lon, `${coords.lat}, ${coords.lon}`);
+
+    // A county name typed in full goes straight to its page.
+    if (!/\d/.test(q)) {
+      const exact = matchPlaces(await loadPlaces(), q);
+      if (exact.length === 1) {
+        location.href = exact[0][2];
+        return;
+      }
+    }
+
+    say("Looking up that address…");
+    try {
+      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const data = await res.json();
+      if (!data.matches?.length) {
+        say("No US address matched. Try adding the city and state, or pick a county.", true);
+        return;
+      }
+      const m = data.matches[0];
+      go(m.lat, m.lon, m.label);
+    } catch {
+      say("Address search isn't available right now. Try a county name or latitude, longitude.", true);
+    }
+  });
+
+  locate.addEventListener("click", () => {
+    if (!navigator.geolocation) return say("Your browser can't share its location.", true);
+    locate.disabled = true;
+    say("Finding your location…");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => go(pos.coords.latitude, pos.coords.longitude, "Your location"),
+      () => {
+        locate.disabled = false;
+        say("Location access was blocked. Type an address instead.", true);
+      },
+      { timeout: 10000 },
+    );
+  });
+</script>

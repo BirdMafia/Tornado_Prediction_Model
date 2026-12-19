@@ -17,7 +17,7 @@ from .model import (
     annual_probability,
     bootstrap_interval,
     build_grid,
-    hit_matrix,
+    hit_days,
     select_hazard,
     smoothing_matrix,
 )
@@ -124,10 +124,11 @@ def evaluate_hazard(
     test_start: int = config.TEST_START_YEAR,
     sigma_grid: tuple[float, ...] = config.SIGMA_GRID_KM,
 ) -> tuple[HazardResult, np.ndarray]:
-    """Tune and test on held-out years. Returns the result and the full-period hit matrix."""
+    """Tune and test on held-out years. Returns the result and the full-period storm-day counts."""
     selected = select_hazard(reports, hazard)
     all_years = np.arange(hazard.start_year, last_year + 1)
-    hits = hit_matrix(grid, selected, all_years)
+    days = hit_days(grid, selected, all_years)
+    hits = days > 0
     train, test = split_years(hazard.start_year, last_year, test_start)
     tr = hits[:, : len(train)]
     te = hits[:, len(train):]
@@ -152,7 +153,7 @@ def evaluate_hazard(
         tuning={k: round(v, 6) for k, v in tuning.items()},
     )
     if te.shape[1] == 0:
-        return result, hits
+        return result, days
 
     p_model = annual_probability(tr, weights(best_sigma))
     p_raw = annual_probability(tr, weights(0.0))
@@ -164,7 +165,7 @@ def evaluate_hazard(
         "vs_raw_cell_history": skill(result.test["brier"], result.baselines["raw_cell_history"]["brier"]),
     }
     result.reliability = reliability(np.repeat(p_model, te.shape[1]), te.reshape(-1).astype(float))
-    return result, hits
+    return result, days
 
 
 # --------------------------------------------------------------------------- build
@@ -182,14 +183,18 @@ def build(reports: pd.DataFrame, out_dir: Path, test_start: int = config.TEST_ST
         if hazard.source not in last_year_by_family:
             continue
         last_year = int(last_year_by_family[hazard.source])
-        result, hits = evaluate_hazard(hazard, grid, reports, weights, last_year, test_start)
+        result, days = evaluate_hazard(hazard, grid, reports, weights, last_year, test_start)
         results.append(result)
         # Final estimate uses every year of the modern era, test years included.
         w = weights(result.sigma_km)
+        hits = days > 0
         p = annual_probability(hits, w)
         lo, hi = bootstrap_interval(hits, w)
-        columns += [hazard.key, f"{hazard.key}_lo", f"{hazard.key}_hi"]
-        values += [p, lo, hi]
+        # Average number of days a year with a report nearby. Unlike the
+        # yes/no odds, this keeps separating places where storms come every year.
+        per_year = np.asarray(w @ days.mean(axis=1)).ravel()
+        columns += [hazard.key, f"{hazard.key}_lo", f"{hazard.key}_hi", f"{hazard.key}_days"]
+        values += [p, lo, hi, per_year]
 
     table = np.column_stack(values) if values else np.empty((len(grid), 0))
     national = {

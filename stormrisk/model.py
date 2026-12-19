@@ -10,6 +10,7 @@ is chosen by testing on years the model did not see, never by eye.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 
 import h3
 import numpy as np
@@ -84,12 +85,29 @@ class Grid:
         return {c: i for i, c in enumerate(self.cells)}
 
 
-def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) -> Grid:
-    """Cells inside the CONUS box that have at least one report in or next to them.
+LAND_CELLS = Path(__file__).resolve().parent.parent / "data" / "land_cells_r4.csv"
 
-    Restricting to cells with reports nearby keeps ocean, Canada and Mexico out
-    of the grid, so smoothing does not pull coastal and border values down.
+
+def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) -> Grid:
+    """Land cells of the contiguous US, each with its state.
+
+    The list comes from ``data/land_cells_r4.csv`` (made from US Census state
+    outlines by ``site/scripts/land-cells.mjs``). Keeping lakes, ocean,
+    Canada and Mexico out matters: their zero report counts would drag
+    shoreline and border estimates down when smoothed. For other resolutions,
+    cells with reports in them (plus small inland holes) are used instead.
     """
+    if resolution == 4 and LAND_CELLS.exists():
+        land = pd.read_csv(LAND_CELLS, dtype=str, keep_default_na=False)
+        cells = land["cell"].to_numpy()
+        states = land["state"].to_numpy()
+    else:
+        cells, states = _cells_from_reports(reports, resolution)
+    centers = np.array([h3.cell_to_latlng(c) for c in cells]) if len(cells) else np.empty((0, 2))
+    return Grid(cells=np.asarray(cells), lat=centers[:, 0], lon=centers[:, 1], state=np.asarray(states))
+
+
+def _cells_from_reports(reports: pd.DataFrame, resolution: int) -> tuple[np.ndarray, np.ndarray]:
     (lat0, lon0), (lat1, lon1) = config.CONUS_BOUNDS
     box = h3.LatLngPoly([(lat0, lon0), (lat0, lon1), (lat1, lon1), (lat1, lon0)])
     in_box = set(h3.polygon_to_cells(box, resolution))
@@ -99,10 +117,13 @@ def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) ->
     report_cells = [h3.latlng_to_cell(a, b, resolution) for a, b in zip(pts["slat"], pts["slon"])]
     counts = pd.DataFrame({"cell": report_cells, "state": pts["state"].to_numpy()})
 
-    covered: set[str] = set()
-    for cell in counts["cell"].unique():
-        covered.update(h3.grid_disk(cell, 1))
-    cells = np.array(sorted(covered & in_box))
+    covered: set[str] = set(counts["cell"].unique()) & in_box
+    for _ in range(2):
+        candidates = {n for c in covered for n in h3.grid_ring(c, 1)} - covered
+        covered |= {
+            c for c in candidates if c in in_box and sum(n in covered for n in h3.grid_ring(c, 1)) >= 4
+        }
+    cells = np.array(sorted(covered))
 
     # Most common state among reports in each cell's 1-ring.
     by_cell = counts.groupby(["cell", "state"]).size()
@@ -114,8 +135,7 @@ def build_grid(reports: pd.DataFrame, resolution: int = config.H3_RESOLUTION) ->
     states = np.array(
         [max(state_votes[c].items(), key=lambda kv: kv[1])[0] if c in state_votes else "" for c in cells]
     )
-    centers = np.array([h3.cell_to_latlng(c) for c in cells]) if len(cells) else np.empty((0, 2))
-    return Grid(cells=cells, lat=centers[:, 0], lon=centers[:, 1], state=states)
+    return cells, states
 
 
 # --------------------------------------------------------------------------- hits
@@ -127,6 +147,40 @@ def select_hazard(reports: pd.DataFrame, hazard: config.Hazard) -> pd.DataFrame:
     return sel
 
 
+def hit_days(
+    grid: Grid,
+    reports: pd.DataFrame,
+    years: np.ndarray,
+    radius_km: float = config.RADIUS_KM,
+) -> np.ndarray:
+    """Count (cells x years) of distinct days with a report within ``radius_km`` of the cell center."""
+    days = np.zeros((len(grid), len(years)), dtype=np.int32)
+    if reports.empty or len(grid) == 0:
+        return days
+    year_pos = {int(y): i for i, y in enumerate(years)}
+    reports = reports[reports["year"].isin(list(year_pos))].reset_index(drop=True)
+    if reports.empty:
+        return days
+    pts = sample_tracks(reports)
+    tree = cKDTree(grid.xyz)
+    found = tree.query_ball_point(
+        to_unit_xyz(pts["lat"].to_numpy(), pts["lon"].to_numpy()), chord(radius_km)
+    )
+    lengths = np.fromiter((len(f) for f in found), dtype=np.int64, count=len(found))
+    if lengths.sum() == 0:
+        return days
+    cells = np.concatenate([np.asarray(f, dtype=np.int64) for f in found if f])
+    rep = np.repeat(pts["report"].to_numpy(), lengths)
+    year = reports["year"].to_numpy(dtype=np.int64)[rep]
+    month = reports["month"].fillna(0).to_numpy(dtype=np.int64)[rep]
+    day = reports["day"].fillna(0).to_numpy(dtype=np.int64)[rep]
+    date_code = year * 10000 + month * 100 + day
+    pairs = np.unique(np.column_stack([cells, date_code]), axis=0)
+    ypos = np.searchsorted(np.asarray(years), pairs[:, 1] // 10000)
+    np.add.at(days, (pairs[:, 0], ypos), 1)
+    return days
+
+
 def hit_matrix(
     grid: Grid,
     reports: pd.DataFrame,
@@ -134,21 +188,7 @@ def hit_matrix(
     radius_km: float = config.RADIUS_KM,
 ) -> np.ndarray:
     """Boolean (cells x years): was any report within ``radius_km`` of the cell center?"""
-    hits = np.zeros((len(grid), len(years)), dtype=bool)
-    if reports.empty or len(grid) == 0:
-        return hits
-    year_pos = {int(y): i for i, y in enumerate(years)}
-    reports = reports[reports["year"].isin(list(year_pos))].reset_index(drop=True)
-    if reports.empty:
-        return hits
-    pts = sample_tracks(reports)
-    tree = cKDTree(grid.xyz)
-    found = tree.query_ball_point(to_unit_xyz(pts["lat"].to_numpy(), pts["lon"].to_numpy()), chord(radius_km))
-    report_year = reports["year"].to_numpy()[pts["report"].to_numpy()]
-    for cells, year in zip(found, report_year):
-        if cells:
-            hits[cells, year_pos[int(year)]] = True
-    return hits
+    return hit_days(grid, reports, years, radius_km) > 0
 
 
 # --------------------------------------------------------------------------- smoothing

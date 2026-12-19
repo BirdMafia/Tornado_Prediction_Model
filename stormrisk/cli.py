@@ -20,9 +20,7 @@ def _cmd_fetch(args: argparse.Namespace) -> int:
 def _cmd_build(args: argparse.Namespace) -> int:
     from .pipeline import build
 
-    paths = sources.find_local(Path(args.cache))
-    if args.only_seed:
-        paths = {f: p for f, p in paths.items() if p.parent == sources.SEED_DIR}
+    paths = _data_paths(args)
     if not paths:
         print("No data found. Run `stormrisk fetch` first.", file=sys.stderr)
         return 1
@@ -34,6 +32,26 @@ def _cmd_build(args: argparse.Namespace) -> int:
     print(Path(args.out, "evaluation.md").read_text(encoding="utf-8"))
     print(f"Wrote {args.out}/risk_cells.json for {evaluation['cells']:,} cells.")
     return 0
+
+
+def _cmd_export_site(args: argparse.Namespace) -> int:
+    from .sitedata import export
+
+    out = Path(args.out)
+    if not (out / "risk_cells.json").exists():
+        print("No model output found. Run `stormrisk build` first.", file=sys.stderr)
+        return 1
+    reports = sources.load_reports(_data_paths(args))
+    meta = export(reports, out, Path(args.site_out))
+    print(f"Wrote site data to {args.site_out}: {json.dumps(meta)}")
+    return 0
+
+
+def _data_paths(args: argparse.Namespace) -> dict:
+    paths = sources.find_local(Path(args.cache))
+    if getattr(args, "only_seed", False):
+        paths = {f: p for f, p in paths.items() if p.parent == sources.SEED_DIR}
+    return paths
 
 
 def _cmd_lookup(args: argparse.Namespace) -> int:
@@ -61,6 +79,10 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--test-start", type=int, default=config.TEST_START_YEAR)
     b.add_argument("--only-seed", action="store_true", help="use only the bundled tornado file")
 
+    ex = sub.add_parser("export-site", help="write the static data files the website loads")
+    ex.add_argument("--site-out", default="site/public/data")
+    ex.add_argument("--only-seed", action="store_true", help="use only the bundled tornado file")
+
     lk = sub.add_parser("lookup", help="storm risk for a latitude and longitude")
     lk.add_argument("lat", type=float)
     lk.add_argument("lon", type=float)
@@ -75,7 +97,12 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     args = make_parser().parse_args(argv)
-    handler = {"fetch": _cmd_fetch, "build": _cmd_build, "lookup": _cmd_lookup}[args.command]
+    handler = {
+        "fetch": _cmd_fetch,
+        "build": _cmd_build,
+        "export-site": _cmd_export_site,
+        "lookup": _cmd_lookup,
+    }[args.command]
     return handler(args)
 
 

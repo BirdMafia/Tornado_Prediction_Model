@@ -19,7 +19,7 @@ import pandas as pd
 
 SPC_INDEX_URL = "https://www.spc.noaa.gov/wcm/"
 SPC_DATA_URL = "https://www.spc.noaa.gov/wcm/data/"
-USER_AGENT = "stormrisk/0.1 (+https://github.com/birdmafia/tornado_prediction_model)"
+USER_AGENT = "stormrisk/0.2 (+https://github.com/birdmafia/tornado_prediction_model)"
 
 FAMILIES = {"torn": "actual_tornadoes", "hail": "hail", "wind": "wind"}
 _FILE_RE = re.compile(r"(\d{4})-(\d{4})_(actual_tornadoes|hail|wind)\.csv(?:\.zip)?")

@@ -1,0 +1,56 @@
+---
+import "../styles/global.css";
+
+interface Props {
+  title: string;
+  description: string;
+  wide?: boolean;
+}
+const { title, description, wide = false } = Astro.props;
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
+const fullTitle = title === "Storm Risk" ? title : `${title} | Storm Risk`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    {canonical && <link rel="canonical" href={canonical} />}
+    <meta property="og:title" content={fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="theme-color" content="#14213d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="site-header">
+      <div class="bar">
+        <a class="brand" href="/">
+          <svg viewBox="0 0 32 32" width="26" height="26" aria-hidden="true"><path d="M4 7h24M7 12h18M10 17h12M13 22h7M15 27h3" stroke="currentColor" stroke-width="3" stroke-linecap="round" fill="none"/></svg>
+          Storm Risk
+        </a>
+        <nav aria-label="Main">
+          <a href="/">Check an address</a>
+          <a href="/states/">States</a>
+          <a href="/how-it-works/">How it works</a>
+        </nav>
+      </div>
+    </header>
+    <main id="main" class:list={["page", { wide }]}>
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <p>
+        Storm Risk shows historical odds from NOAA Storm Prediction Center records. It is not a forecast,
+        and not insurance or safety advice. For warnings, follow the <a href="https://www.weather.gov/">National Weather Service</a>.
+      </p>
+      <p>
+        <a href="/how-it-works/">How it works</a> · <a href="/data/risk.json">Open data</a> · <a href="https://github.com/birdmafia/tornado_prediction_model">Source code</a>
+      </p>
+    </footer>
+  </body>
+</html>

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "stormrisk"
-version = "0.1.0"
+version = "0.2.0"
 description = "Honest, address-level storm risk from 70+ years of NOAA severe weather reports"
 readme = "README.md"
 license = "MIT"

@@ -6,3 +6,8 @@ __pycache__/
 .ruff_cache/
 .venv/
 build/
+site/public/data/
+site/node_modules/
+site/dist/
+site/.astro/
+site/.wrangler/

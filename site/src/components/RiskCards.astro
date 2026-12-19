@@ -1,0 +1,42 @@
+---
+// Static risk cards for build-time pages (county pages). The address page
+// renders the same layout in the browser (src/scripts/check.js).
+import { percent, perYear } from "../lib/geo.js";
+
+interface Props {
+  risk: Record<string, number | string> | null;
+  hazards: { key: string; label: string; years: number[] }[];
+  national: Record<string, number>;
+}
+const { risk, hazards, national } = Astro.props;
+
+function ratioClass(r: number) {
+  return r >= 1.5 ? "high" : r >= 0.75 ? "mid" : "low";
+}
+---
+{risk ? (
+  <div class="risk-grid">
+    {hazards.map((h) => {
+      const p = risk[h.key] as number;
+      const days = risk[`${h.key}_days`] as number;
+      const nat = national[`${h.key}_days`];
+      const ratio = nat ? days / nat : null;
+      return (
+        <div class="risk-card">
+          <h3>{h.label}</h3>
+          <div class="odds">{percent(p)}</div>
+          <div class="range">
+            chance in a typical year (likely {percent(risk[`${h.key}_lo`] as number)}–{percent(risk[`${h.key}_hi`] as number)})
+          </div>
+          <div class="meter"><span style={`width:${Math.min(100, p * 100)}%`}></span></div>
+          <div class="days">{perYear(days)}</div>
+          {ratio !== null && (
+            <span class:list={["ratio", ratioClass(ratio)]}>{ratio.toFixed(1)}× the US average</span>
+          )}
+        </div>
+      );
+    })}
+  </div>
+) : (
+  <p class="note">This area is outside what the model covers.</p>
+)}

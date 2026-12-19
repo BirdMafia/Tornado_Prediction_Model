@@ -1,0 +1,108 @@
+---
+import Base from "../layouts/Base.astro";
+import { loadAll } from "../lib/data.js";
+
+const { evaluation, legacy, years } = loadAll();
+const hazards = evaluation.hazards.filter((h: any) => h.test && h.test.brier != null);
+const pct = (x: number | null | undefined) => (x == null ? "–" : `${(x * 100).toFixed(1)}%`);
+const lastYear = Math.max(...Object.values(years ?? {}).map((y: any) => y.max));
+---
+<Base
+  title="How it works"
+  description="How Storm Risk turns 70+ years of NOAA storm reports into honest yearly odds, how it was tested, and what it can't tell you."
+>
+  <h1>How it works</h1>
+  <p class="lede">
+    Every number on this site comes from NOAA Storm Prediction Center reports, through {lastYear}. The method is
+    simple on purpose, tested on years it never saw, and open source.
+  </p>
+
+  <h2>The question</h2>
+  <p>
+    For any spot, what share of years had at least one tornado, hail or damaging wind report within 25 miles? That is
+    the same framing the Storm Prediction Center uses, so you can compare our numbers with theirs. We also show how
+    many days a year that typically happens, which keeps telling places apart where storms come every year.
+  </p>
+
+  <h2>The method</h2>
+  <ol>
+    <li>The country is split into hexagons of about 680 square miles.</li>
+    <li>For each hexagon and each year, we check whether any report came within 25 miles of its center. Tornado paths are followed along their whole length.</li>
+    <li>We count the share of years with a hit. Older years are left out where reporting was much thinner (tornadoes before 1995, strong tornadoes before 1975, hail and wind before 2004), because mixing eras would make places look safer than they are.</li>
+    <li>Single hexagons are noisy, so each estimate is blended with its neighbors. How much to blend is decided by testing, never by eye.</li>
+    <li>The likely range comes from resampling whole years 200 times. Storm years are lumpy, so one outbreak can move a local number a lot.</li>
+  </ol>
+
+  <h2>How well it works</h2>
+  <p>
+    The model was built only on years up to {evaluation.test_start_year - 1}, then scored on {evaluation.test_start_year} onward. The
+    Brier score measures error (lower is better). "Error removed" compares it with two simple alternatives: one
+    national number for everywhere, and each spot's own raw history.
+  </p>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Hazard</th><th>Tested on</th><th class="num">Brier</th><th class="num">Error removed vs national number</th><th class="num">vs raw local history</th><th class="num">Predicted</th><th class="num">Observed</th></tr>
+      </thead>
+      <tbody>
+        {hazards.map((h: any) => (
+          <tr>
+            <td>{h.label}</td>
+            <td>{h.test_years[0]}–{h.test_years[1]}</td>
+            <td class="num">{h.test.brier.toFixed(3)}</td>
+            <td class="num">{pct(h.brier_skill.vs_national_average)}</td>
+            <td class="num">{pct(h.brier_skill.vs_raw_cell_history)}</td>
+            <td class="num">{pct(h.test.mean_predicted)}</td>
+            <td class="num">{pct(h.test.mean_observed)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <p class="small muted">
+    Predicted and Observed are average yearly odds across the country in the test years. Gaps mostly reflect changes in
+    how storms are reported and rated, such as the switch to the Enhanced Fujita scale in 2007.
+  </p>
+
+  <h2>What it can't tell you</h2>
+  <ul>
+    <li><strong>It is not a forecast.</strong> It describes a typical year, not this week. For that, follow the National Weather Service.</li>
+    <li><strong>Reports are not storms.</strong> Places with more people log more reports, so rural risk is understated, especially for hail and wind.</li>
+    <li><strong>25 miles is not your roof.</strong> The chance that a tornado hits one building is far lower than the chance one passes within 25 miles.</li>
+    <li><strong>The past is only a guide.</strong> Shifts in where storms happen show up slowly.</li>
+  </ul>
+
+  {legacy && (
+    <>
+      <h2>Where this project came from</h2>
+      <p>
+        Storm Risk started in 2024 as a class project that tried to predict a tornado's strength from where and when it
+        touched down, and claimed about 90% accuracy. Re-testing it showed the model had been scored on data it had
+        already seen, and its labels were shifted by one level. Tested honestly, it barely beat always guessing the
+        weakest rating:
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Test</th><th class="num">Accuracy</th><th class="num">Always guess weakest</th></tr></thead>
+          <tbody>
+            <tr><td>Original method (leaky)</td><td class="num">{pct(legacy.original_leaky.accuracy)}</td><td class="num">{pct(legacy.original_leaky.always_guess_majority)}</td></tr>
+            <tr><td>Honest random split</td><td class="num">{pct(legacy.honest_random_split.accuracy)}</td><td class="num">{pct(legacy.honest_random_split.always_guess_majority)}</td></tr>
+            <tr><td>Honest test on later years</td><td class="num">{pct(legacy.honest_time_split.accuracy)}</td><td class="num">{pct(legacy.honest_time_split.always_guess_majority)}</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        So the project switched to a question the data can answer, and one people actually ask: how often do storms
+        come near here?
+      </p>
+    </>
+  )}
+
+  <h2>Data and code</h2>
+  <p>
+    Reports: <a href="https://www.spc.noaa.gov/wcm/">NOAA Storm Prediction Center</a> (public domain).
+    Live warnings: <a href="https://www.weather.gov/documentation/services-web-api">National Weather Service API</a>.
+    Address search: US Census Geocoder. Maps: <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenStreetMap
+    contributors. The full risk grid is free to download as <a href="/data/risk.json">risk.json</a>, and the code is <a href="https://github.com/birdmafia/tornado_prediction_model">open source</a> under the MIT license.
+  </p>
+</Base>

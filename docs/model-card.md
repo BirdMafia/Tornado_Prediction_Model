@@ -1,4 +1,4 @@
-# Model card: Storm Risk v0.1
+# Model card: Storm Risk v0.2
 
 ## The question
 
@@ -22,16 +22,20 @@ hail and wind reports since 1955. Cleaning:
 
 ## Method
 
-1. **Grid.** H3 resolution 4 hexagons (about 1,770 km²). Only cells with a
-   report in or next to them are kept, which leaves out ocean, Canada and
-   Mexico so smoothing doesn't drag coasts and borders down.
+1. **Grid.** H3 resolution 4 hexagons (about 1,770 km²) that touch US land
+   in the lower 48 (`data/land_cells_r4.csv`, made from Census state
+   outlines). Open water, Canada and Mexico are left out, because their zero
+   report counts would drag shoreline and border estimates down when smoothed.
 2. **Hits.** Tornado tracks are sampled every 5 km. A cell is "hit" in a year
    if any sample or report point lies within 25 miles of its center.
 3. **Raw odds.** Share of years in the fitting period with a hit.
 4. **Smoothing.** A Gaussian kernel over neighboring cells. Its width is tuned
    on training years only: fit on the first two thirds, score on the last
    third, pick the width with the lowest Brier score.
-5. **Range.** Whole years are resampled 200 times, and the 10th to 90th
+5. **Storm days.** The same smoothing is applied to the average number of
+   days a year with a report nearby. Odds stop at 100% in the busiest places,
+   but storm days keep telling them apart, so "x US average" uses storm days.
+6. **Range.** Whole years are resampled 200 times, and the 10th to 90th
    percentile of the result is reported. Storm years are lumpy (one outbreak
    can dominate), so resampling years is more honest than resampling reports.
 
@@ -44,22 +48,23 @@ All years from 2013 onward are held out. They are not used to fit or tune
 anything. Each cell's predicted odds are scored against what happened in
 every held-out year.
 
-Tornado results from the bundled 1950–2023 file:
+Full NOAA data through 2025, scored on 2013–2025:
 
-| Hazard | Smoothing | Brier | Skill vs national avg | Skill vs raw history | AUC | Mean predicted | Mean observed |
+| Hazard | Smoothing | Brier | Error removed vs one national number | vs raw local history | AUC | Mean predicted | Mean observed |
 |---|---|---|---|---|---|---|---|
-| Any tornado | 50 km | 0.1479 | 28.6% | 2.4% | 0.834 | 32.4% | 29.1% |
-| Strong tornado (EF2+) | 100 km | 0.0563 | 10.5% | 2.5% | 0.835 | 8.1% | 6.7% |
+| Any tornado | 75 km | 0.152 | 28.4% | 2.4% | 0.83 | 33.6% | 30.5% |
+| Strong tornado (EF2+) | 150 km | 0.062 | 10.5% | 2.0% | 0.83 | 8.5% | 7.5% |
+| Hail 1 inch or larger | 50 km | 0.123 | 48.4% | 1.9% | 0.90 | 63.9% | 61.0% |
+| Hail 2 inches or larger | 150 km | 0.121 | 23.4% | 5.5% | 0.83 | 18.9% | 19.6% |
+| Damaging wind (58 mph+) | 25 km | 0.091 | 53.0% | 3.1% | 0.93 | 71.5% | 74.1% |
+| Severe wind (75 mph+) | 75 km | 0.159 | 22.2% | 6.2% | 0.80 | 27.1% | 28.6% |
 
 **Reading this.** The map is much better than one national number and a bit
-better than each cell's raw history, which shows the smoothing helps. The
-model slightly over-predicts in the held-out years (32.4% vs 29.1% for any
-tornado). Part of that is real year-to-year variation, and for EF2+ part is
+better than each cell's raw history, which shows the smoothing helps. Tornado
+odds are slightly too high in the held-out years (33.6% predicted vs 30.5%
+observed for any tornado), and wind odds slightly too low. Part of that is real year-to-year variation, and for EF2+ part is
 the 2007 switch to the Enhanced Fujita scale, which rates fewer tornadoes as
 strong. The calibration table in `out/evaluation.md` shows where the gap is.
-
-Hail and wind results come from the full NOAA download and appear in the CI
-job summary and `out/evaluation.md`.
 
 ## Limits
 
