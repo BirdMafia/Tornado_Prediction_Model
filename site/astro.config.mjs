@@ -1,9 +1,11 @@
 import { defineConfig } from "astro/config";
 
-// Set SITE_URL in CI once the domain is chosen, so canonical links and the
-// sitemap use it.
+// SITE_URL and BASE_PATH are set in CI. On GitHub Pages a project site lives
+// at https://<user>.github.io/<repo>/, so BASE_PATH is "/<repo>". With a
+// custom domain, set SITE_URL to it and leave BASE_PATH empty.
 export default defineConfig({
-  site: process.env.SITE_URL || "https://stormrisk.pages.dev",
+  site: process.env.SITE_URL || "http://localhost:4321",
+  base: process.env.BASE_PATH || "/",
   trailingSlash: "always",
   build: { format: "directory" },
 });

@@ -14,6 +14,7 @@ import {
   ratingColor,
   ratingLabel,
 } from "../lib/geo.js";
+import { url } from "../lib/paths.js";
 
 const MAP_STYLE = "https://tiles.openfreemap.org/styles/positron";
 // Bundlers don't find MapLibre's web worker on their own; point at it.
@@ -63,13 +64,13 @@ async function loadCells(lat, lon, resolution) {
   // Cells live in res-2 shards; load the shard for this point and its neighbors
   // so cells just across a shard edge are found too.
   const home = cellToParent(latLngToCell(lat, lon, resolution), 2);
-  const shards = await Promise.all(gridDisk(home, 1).map((s) => getJson(`/data/cells/${s}.json`)));
+  const shards = await Promise.all(gridDisk(home, 1).map((s) => getJson(url(`/data/cells/${s}.json`))));
   return Object.assign({}, ...shards.filter(Boolean));
 }
 
 async function loadTracks(lat, lon) {
   const home = latLngToCell(lat, lon, 3);
-  const tiles = await Promise.all(gridDisk(home, 1).map((t) => getJson(`/data/tracks/${t}.json`)));
+  const tiles = await Promise.all(gridDisk(home, 1).map((t) => getJson(url(`/data/tracks/${t}.json`))));
   const seen = new Set();
   const near = [];
   for (const rows of tiles.filter(Boolean)) {
@@ -365,7 +366,7 @@ export async function renderReport() {
   document.title = `Storm risk near ${label} | Storm Risk`;
   $("place-title").textContent = `Storm risk near ${label}`;
 
-  const meta = await getJson("/data/risk-meta.json");
+  const meta = await getJson(url("/data/risk-meta.json"));
   const cells = await loadCells(lat, lon, meta.h3_resolution);
   const cell = nearestCell(cells, lat, lon, meta.h3_resolution);
   if (!cell) {

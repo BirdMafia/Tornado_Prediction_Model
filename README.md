@@ -100,8 +100,9 @@ No internet? `stormrisk build --only-seed` uses the tornado file bundled in
 - **3,100+ county pages** and **49 state pages**, pre-rendered for search
   engines, plus a sitemap.
 - **How it works**: method, held-out scores and the original model's story.
-- Address search goes through a small Cloudflare Pages Function that calls
-  the free US Census geocoder (`site/functions/api/geocode.js`).
+- Address, city and ZIP search runs in the browser with the free US Census
+  geocoder and OpenStreetMap Nominatim (`site/src/lib/geocode.js`).
+- Hosted free on GitHub Pages; CI publishes it from `main`.
 
 ```bash
 stormrisk export-site          # writes site/public/data/
@@ -126,7 +127,7 @@ CI rebuilds everything from fresh NOAA data once a month.
 
 ```
 stormrisk/          the package: sources, model, pipeline, lookup, site data, CLI
-site/               the website (Astro, MapLibre, Cloudflare Pages function)
+site/               the website (Astro, MapLibre), hosted on GitHub Pages
 tests/              unit and end-to-end tests on synthetic data
 data/seed/          bundled SPC tornado file (1950–2023)
 docs/model-card.md  method, evaluation and limits

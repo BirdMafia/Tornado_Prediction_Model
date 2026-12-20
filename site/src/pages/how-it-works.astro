@@ -1,4 +1,5 @@
 ---
+import { url } from "../lib/paths.js";
 import Base from "../layouts/Base.astro";
 import { loadAll } from "../lib/data.js";
 
@@ -102,7 +103,7 @@ const lastYear = Math.max(...Object.values(years ?? {}).map((y: any) => y.max));
   <p>
     Reports: <a href="https://www.spc.noaa.gov/wcm/">NOAA Storm Prediction Center</a> (public domain).
     Live warnings: <a href="https://www.weather.gov/documentation/services-web-api">National Weather Service API</a>.
-    Address search: US Census Geocoder. Maps: <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenStreetMap
-    contributors. The full risk grid is free to download as <a href="/data/risk.json">risk.json</a>, and the code is <a href="https://github.com/birdmafia/tornado_prediction_model">open source</a> under the MIT license.
+    Address search: US Census Geocoder and OpenStreetMap Nominatim. Maps: <a href="https://openfreemap.org/">OpenFreeMap</a> and OpenStreetMap
+    contributors. The full risk grid is free to download as <a href={url("/data/risk.json")}>risk.json</a>, and the code is <a href="https://github.com/birdmafia/tornado_prediction_model">open source</a> under the MIT license.
   </p>
 </Base>

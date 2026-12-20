@@ -1,6 +1,0 @@
-/data/*
-  Cache-Control: public, max-age=86400
-  Access-Control-Allow-Origin: *
-
-/_astro/*
-  Cache-Control: public, max-age=31536000, immutable

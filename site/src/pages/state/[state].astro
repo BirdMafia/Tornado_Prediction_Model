@@ -1,4 +1,5 @@
 ---
+import { url } from "../../lib/paths.js";
 import Base from "../../layouts/Base.astro";
 import { loadAll } from "../../lib/data.js";
 import { percent, perYear } from "../../lib/geo.js";
@@ -19,7 +20,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
   title={`Tornado and storm risk in ${state.name}`}
   description={`Tornado, hail and damaging wind odds for every county in ${state.name}, from NOAA records since ${firstYear}.`}
 >
-  <p class="muted small"><a href="/">Storm Risk</a> › <a href="/states/">States</a> › {state.name}</p>
+  <p class="muted small"><a href={url("/")}>Storm Risk</a> › <a href={url("/states/")}>States</a> › {state.name}</p>
   <h1>Tornado and storm risk in {state.name}</h1>
   <p class="lede">
     County-by-county tornado counts since {firstYear}, and the typical yearly odds of a tornado within 25 miles of each
@@ -44,7 +45,7 @@ const fmt = (n: number) => n.toLocaleString("en-US");
       <tbody>
         {counties.map((c) => (
           <tr>
-            <td><a href={`/county/${c.stateSlug}/${c.slug}/`}>{c.name}</a></td>
+            <td><a href={url(`/county/${c.stateSlug}/${c.slug}/`)}>{c.name}</a></td>
             <td class="num">{fmt(c.stats?.tornadoes ?? 0)}</td>
             <td class="num">{fmt(c.stats?.strong_tornadoes ?? 0)}</td>
             <td class="num">{fmt(c.stats?.deaths ?? 0)}</td>
