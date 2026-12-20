@@ -1,6 +1,6 @@
 ---
-// Address, county or coordinate search. Addresses go through /api/geocode
-// (a Cloudflare Pages Function that calls the free US Census geocoder).
+// Address, city, ZIP, county or coordinate search. Addresses are looked up in
+// the browser with free public geocoders (src/lib/geocode.js).
 ---
 <section class="search" aria-label="Search">
   <form id="search-form" role="search">
@@ -10,7 +10,7 @@
       name="q"
       type="search"
       autocomplete="off"
-      placeholder="Enter a US address, county, or 35.34, -97.49"
+      placeholder="Enter a US address, city, ZIP or county"
       required
     />
     <button class="btn" type="submit">Check risk</button>
@@ -22,6 +22,8 @@
 
 <script>
   import { parseCoordinates, slugify } from "../lib/geo.js";
+  import { geocode } from "../lib/geocode.js";
+  import { url } from "../lib/paths.js";
 
   const form = document.getElementById("search-form") as HTMLFormElement;
   const input = document.getElementById("search-input") as HTMLInputElement;
@@ -34,7 +36,7 @@
 
   const go = (lat: number, lon: number, label: string) => {
     const q = new URLSearchParams({ lat: lat.toFixed(5), lon: lon.toFixed(5), label });
-    location.href = `/check/?${q}`;
+    location.href = url(`/check/?${q}`);
   };
 
   const say = (text: string, error = false) => {
@@ -43,7 +45,7 @@
   };
 
   async function loadPlaces() {
-    if (!places) places = await fetch("/places.json").then((r) => r.json());
+    if (!places) places = await fetch(url("/places.json")).then((r) => r.json());
     return places!;
   }
 
@@ -65,10 +67,10 @@
     list.replaceChildren();
     if (parseCoordinates(q) || q.trim().length < 3 || /\d/.test(q)) return;
     const matches = matchPlaces(await loadPlaces(), q);
-    for (const [name, abbr, url] of matches) {
+    for (const [name, abbr, href] of matches) {
       const li = document.createElement("li");
       const a = document.createElement("a");
-      a.href = url;
+      a.href = href;
       a.textContent = `${name}, ${abbr}`;
       li.append(a);
       list.append(li);
@@ -90,17 +92,14 @@
       }
     }
 
-    say("Looking up that address…");
+    say("Looking up that place…");
     try {
-      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
-      if (!res.ok) throw new Error(String(res.status));
-      const data = await res.json();
-      if (!data.matches?.length) {
-        say("No US address matched. Try adding the city and state, or pick a county.", true);
+      const matches = await geocode(q);
+      if (!matches.length) {
+        say("No US place matched. Try adding the city and state, or pick a county.", true);
         return;
       }
-      const m = data.matches[0];
-      go(m.lat, m.lon, m.label);
+      go(matches[0].lat, matches[0].lon, matches[0].label);
     } catch {
       say("Address search isn't available right now. Try a county name or latitude, longitude.", true);
     }

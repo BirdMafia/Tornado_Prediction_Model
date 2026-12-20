@@ -1,4 +1,5 @@
 ---
+import { url } from "../lib/paths.js";
 import Base from "../layouts/Base.astro";
 import { loadAll } from "../lib/data.js";
 import { perYear } from "../lib/geo.js";
@@ -15,7 +16,7 @@ const rows = [...states].sort((a, b) => (b.average?.tornado_days ?? 0) - (a.aver
       <tbody>
         {rows.map((s) => (
           <tr>
-            <td><a href={`/state/${s.slug}/`}>{s.name}</a></td>
+            <td><a href={url(`/state/${s.slug}/`)}>{s.name}</a></td>
             <td class="num">{perYear(s.average?.tornado_days)}</td>
             <td class="num">{s.average?.hail_days != null ? perYear(s.average.hail_days) : "–"}</td>
             <td class="num">{s.average?.wind_days != null ? perYear(s.average.wind_days) : "–"}</td>

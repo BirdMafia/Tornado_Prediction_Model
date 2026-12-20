@@ -1,32 +1,41 @@
-# Putting the website online
+# Putting the website online (free)
 
-The site is static files plus one small function for address search, so it
-runs on Cloudflare Pages' free plan. CI already builds it from fresh NOAA data
-every month; it only needs permission to publish.
+The site is only static files, so it runs on GitHub Pages at no cost. Address
+search happens in the visitor's browser with free public services, so there is
+no server, account or API key to set up.
 
-## One-time setup (about 10 minutes)
+## One-time setup (about 1 minute)
 
-1. Create a free account at [dash.cloudflare.com](https://dash.cloudflare.com/sign-up).
-2. Copy your **Account ID** from the right side of the account home page.
-3. Create an API token: **My Profile → API Tokens → Create Token → Custom
-   token**, with the permission **Account → Cloudflare Pages → Edit**.
-4. In GitHub, open the repository's **Settings → Secrets and variables →
-   Actions** and add two repository secrets:
-   - `CLOUDFLARE_API_TOKEN`: the token from step 3
-   - `CLOUDFLARE_ACCOUNT_ID`: the ID from step 2
-5. Run the **CI** workflow on `main` (Actions tab → CI → Run workflow).
+1. On GitHub, open the repository's **Settings → Pages**.
+2. Under **Build and deployment → Source**, choose **GitHub Actions**.
+3. Open the **Actions** tab, pick **CI**, and press **Run workflow** on `main`
+   (or just wait for the next push to `main`).
 
-The first run creates the `stormrisk` Pages project and publishes the site at
-`https://stormrisk.pages.dev` (or a similar name if that one is taken).
+When the run finishes, the site is live at
 
-## Custom domain (optional)
+    https://<your-user>.github.io/<repository-name>/
 
-1. Buy a domain (about $10 a year) from any registrar, or from Cloudflare.
-2. In Cloudflare: **Workers & Pages → stormrisk → Custom domains → Set up a
-   domain**.
-3. In GitHub: **Settings → Secrets and variables → Actions → Variables**, add
-   `SITE_URL` set to `https://your-domain`, so canonical links and the sitemap
-   use it.
+and the exact link shows on the run's **deploy** job. CI rebuilds and
+republishes it from fresh NOAA data on every push to `main` and once a month.
+
+Until step 2 is done, the **deploy** job fails with a message that Pages isn't
+enabled. Everything else in CI still passes.
+
+## Custom domain (optional, later)
+
+1. Buy a domain (about $10 a year) from any registrar.
+2. In **Settings → Pages → Custom domain**, enter it and follow GitHub's DNS
+   instructions.
+3. In **Settings → Secrets and variables → Actions → Variables**, add
+   `SITE_URL` set to `https://your-domain`, so links and the sitemap use it.
+
+## What the site calls from the browser
+
+All free and keyless:
+
+- US Census Geocoder and OpenStreetMap Nominatim: address, city and ZIP search
+- National Weather Service API: live warnings
+- OpenFreeMap: map tiles
 
 ## Running it on your computer
 
@@ -35,6 +44,3 @@ pip install -e .
 stormrisk fetch && stormrisk build && stormrisk export-site
 cd site && npm install && npm run build && npm run preview
 ```
-
-Address search needs the Cloudflare function, so locally use a county name or
-`latitude, longitude`. `npx wrangler pages dev dist` runs the function too.

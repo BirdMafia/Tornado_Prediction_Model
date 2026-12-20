@@ -1,4 +1,0 @@
-# Cloudflare Pages project. Deploy with: npx wrangler pages deploy dist
-name = "stormrisk"
-pages_build_output_dir = "dist"
-compatibility_date = "2026-12-01"

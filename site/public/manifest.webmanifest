@@ -2,9 +2,9 @@
   "name": "Storm Risk",
   "short_name": "Storm Risk",
   "description": "Tornado, hail and wind odds for any US address, from 70+ years of NOAA records.",
-  "start_url": "/",
+  "start_url": ".",
   "display": "standalone",
   "background_color": "#f7f7f5",
   "theme_color": "#14213d",
-  "icons": [{ "src": "/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "icons": [{ "src": "favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

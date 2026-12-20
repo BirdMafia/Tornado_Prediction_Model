@@ -1,4 +1,5 @@
 ---
+import { url } from "../lib/paths.js";
 import Base from "../layouts/Base.astro";
 import Search from "../components/Search.astro";
 import { loadAll } from "../lib/data.js";
@@ -38,7 +39,7 @@ const top = [...counties]
       <ol>
         {top.map((c) => (
           <li>
-            <a href={`/county/${c.stateSlug}/${c.slug}/`}>{c.name}, {c.abbr}</a>
+            <a href={url(`/county/${c.stateSlug}/${c.slug}/`)}>{c.name}, {c.abbr}</a>
             <span class="muted"> · {c.stats.tornadoes.toLocaleString("en-US")}</span>
           </li>
         ))}
@@ -48,6 +49,6 @@ const top = [...counties]
 
   <h2>Browse by state</h2>
   <ul class="state-grid">
-    {states.map((s) => <li><a href={`/state/${s.slug}/`}>{s.name}</a></li>)}
+    {states.map((s) => <li><a href={url(`/state/${s.slug}/`)}>{s.name}</a></li>)}
   </ul>
 </Base>

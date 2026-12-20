@@ -1,4 +1,5 @@
 ---
+import { url } from "../lib/paths.js";
 import Base from "../layouts/Base.astro";
 import Search from "../components/Search.astro";
 ---
@@ -7,7 +8,7 @@ import Search from "../components/Search.astro";
   description="Tornado, hail and damaging wind odds, nearby tornado tracks and live warnings for one location."
   wide
 >
-  <p class="muted small" id="crumb"><a href="/">Storm Risk</a></p>
+  <p class="muted small" id="crumb"><a href={url("/")}>Storm Risk</a></p>
   <h1 id="place-title">Storm risk</h1>
   <p class="lede" id="place-sub">Loading…</p>
 

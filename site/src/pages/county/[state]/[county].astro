@@ -1,4 +1,5 @@
 ---
+import { url } from "../../../lib/paths.js";
 import Base from "../../../layouts/Base.astro";
 import RiskCards from "../../../components/RiskCards.astro";
 import { loadAll } from "../../../lib/data.js";
@@ -35,11 +36,11 @@ const fmt = (n: number) => n.toLocaleString("en-US");
 const rating = (m: number, date: string) => `${Number(date.slice(0, 4)) >= 2007 ? "EF" : "F"}${m}`;
 const fmtDate = (d: string) =>
   new Date(`${d}T00:00:00Z`).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
-const checkUrl = `/check/?${new URLSearchParams({ lat: county.lat.toFixed(4), lon: county.lon.toFixed(4), label: place })}`;
+const checkUrl = url(`/check/?${new URLSearchParams({ lat: county.lat.toFixed(4), lon: county.lon.toFixed(4), label: place })}`);
 ---
 <Base title={`Tornado and storm risk in ${place}`} description={description}>
   <p class="muted small">
-    <a href="/">Storm Risk</a> › <a href={`/state/${state.slug}/`}>{state.name}</a> › {county.name}
+    <a href={url("/")}>Storm Risk</a> › <a href={url(`/state/${state.slug}/`)}>{state.name}</a> › {county.name}
   </p>
   <h1>Tornado and storm risk in {place}</h1>
 
@@ -123,6 +124,6 @@ const checkUrl = `/check/?${new URLSearchParams({ lat: county.lat.toFixed(4), lo
 
   <p class="small muted" style="margin-top:2rem">
     Counts use NOAA Storm Prediction Center records through {lastYear}. A tornado that crossed several counties is
-    counted in each. <a href="/how-it-works/">How these numbers are made</a>.
+    counted in each. <a href={url("/how-it-works/")}>How these numbers are made</a>.
   </p>
 </Base>
